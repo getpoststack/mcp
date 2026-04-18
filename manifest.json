@@ -1,0 +1,42 @@
+{
+	"$schema": "https://anthropic.com/schemas/connectors/v1.json",
+	"name": "PostStack",
+	"slug": "poststack",
+	"description": "Send transactional and marketing email through PostStack — 84 tools covering sending, contacts, domains, templates, broadcasts, deliverability, and inbound triage. Includes 5 guided prompts (welcome flow, re-engagement, follow-up, summarise, triage).",
+	"category": "productivity",
+	"vendor": {
+		"name": "PostStack",
+		"url": "https://poststack.dev",
+		"contact_email": "support@poststack.dev"
+	},
+	"transport": {
+		"type": "streamable-http",
+		"url": "https://api.poststack.dev/mcp"
+	},
+	"authentication": {
+		"type": "bearer",
+		"description": "Use a PostStack API key (sk_live_… or sk_test_…). Create one in the dashboard at https://poststack.dev/dashboard/settings/api-keys. For agents that should only send (not manage), pick the sending_access permission level.",
+		"docs_url": "https://poststack.dev/docs/authentication"
+	},
+	"capabilities": {
+		"tools": true,
+		"prompts": true,
+		"resources": true
+	},
+	"icons": {
+		"light": "https://poststack.dev/poststack-icon.svg",
+		"dark": "https://poststack.dev/poststack-icon-dark.svg"
+	},
+	"links": {
+		"homepage": "https://poststack.dev",
+		"docs": "https://poststack.dev/docs/mcp",
+		"source": "https://github.com/getpoststack/mcp",
+		"privacy_policy": "https://poststack.dev/privacy",
+		"terms_of_service": "https://poststack.dev/terms"
+	},
+	"data_use": {
+		"persistent_storage": "Tool-call telemetry (tool name, duration, ok/error, SHA-256 of input args — never the args themselves) is persisted for 30 days for the dashboard analytics page and the error-rate alert.",
+		"third_parties": "None. PostStack runs on its own infrastructure in the EU."
+	},
+	"region": "eu-west-1"
+}

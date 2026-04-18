@@ -1,0 +1,58 @@
+{
+	"name": "@poststack.dev/mcp",
+	"version": "0.2.1",
+	"description": "MCP server for interacting with the PostStack Email API",
+	"type": "module",
+	"main": "./dist/index.js",
+	"types": "./dist/index.d.ts",
+	"bin": {
+		"poststack-mcp": "./dist/poststack-mcp.js"
+	},
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.js"
+		}
+	},
+	"files": [
+		"dist",
+		"manifest.json",
+		"README.md",
+		"LICENSE"
+	],
+	"scripts": {
+		"build": "tsup",
+		"test": "bun test src",
+		"typecheck": "tsc --noEmit",
+		"gen:docs": "bun scripts/gen-docs.ts --write",
+		"prepublishOnly": "bun run build"
+	},
+	"keywords": [
+		"mcp",
+		"model-context-protocol",
+		"poststack",
+		"email",
+		"email-api",
+		"ai",
+		"claude"
+	],
+	"license": "MIT",
+	"homepage": "https://poststack.dev/docs/mcp",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/getpoststack/mcp.git"
+	},
+	"bugs": {
+		"url": "https://github.com/getpoststack/mcp/issues"
+	},
+	"dependencies": {
+		"@modelcontextprotocol/sdk": "^1.12.1",
+		"@poststack.dev/sdk": "^0.5.1",
+		"zod": "^3.25"
+	},
+	"devDependencies": {
+		"@types/bun": "^1.2.13",
+		"tsup": "^8.5.1",
+		"typescript": "~5.9"
+	}
+}
