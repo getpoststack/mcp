@@ -1,9 +1,10 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import type { PostStack } from '@poststack.dev/sdk';
+import { PostStackError, type PostStack } from '@poststack.dev/sdk';
 import type { ZodRawShape, z } from 'zod';
 
 import type { ApiClient } from './api-client.js';
+import { respondError } from './lib/respond.js';
 
 export type ToolCategory =
 	| 'emails'
@@ -18,7 +19,10 @@ export type ToolCategory =
 	| 'mailboxes'
 	| 'subscription-topics'
 	| 'contact-properties'
-	| 'inbound-emails';
+	| 'inbound-emails'
+	| 'workflows'
+	| 'signup-forms'
+	| 'email-validations';
 
 export interface ToolContext {
 	poststack: PostStack;
@@ -119,9 +123,31 @@ export function attachTools(server: McpServer, ctx: ToolContext, sink?: ToolCall
 				return result;
 			} catch (err) {
 				ok = false;
-				errorCode =
-					err instanceof Error ? (err.name || 'Error').slice(0, 64) : 'unknown_error';
-				throw err;
+				// PostStackError carries the API's status code, error code, and
+				// message verbatim. Turning these into a structured `isError`
+				// CallToolResult — instead of rethrowing — lets the agent
+				// read `result.structuredContent.statusCode` and branch (retry
+				// vs. surface vs. give up) without parsing free text from the
+				// JSON-RPC error envelope.
+				if (err instanceof PostStackError) {
+					errorCode = err.code ?? `http_${err.statusCode}`;
+					return respondError(err.message, {
+						statusCode: err.statusCode,
+						code: err.code ?? null,
+					});
+				}
+				// Generic Error: still convert to structured isError so the
+				// telemetry sink + the agent see consistent shapes. We keep
+				// the original error.name on errorCode for the sink, and let
+				// the agent see the message + name.
+				if (err instanceof Error) {
+					errorCode = (err.name || 'Error').slice(0, 64);
+					return respondError(err.message || err.name || 'Tool failed', {
+						code: err.name,
+					});
+				}
+				errorCode = 'unknown_error';
+				return respondError('Tool failed with an unknown error');
 			} finally {
 				if (sink) {
 					const durationMs = Math.round(performance.now() - start);

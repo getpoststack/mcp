@@ -9,12 +9,21 @@ import type { ToolContext, ToolDefinition } from '../registry.js';
 // ─── respond() ─────────────────────────────────────────────────────────
 
 describe('respond()', () => {
-	test('produces summary block + JSON block + structuredContent', () => {
+	test('emits summary-only text block + structuredContent (no JSON duplication)', () => {
+		// Default: structuredContent carries the payload; text is the
+		// summary alone. The fenced JSON block is opt-in (inlineJson) to
+		// avoid doubling token cost on every list/get.
 		const out = respond({ summary: 'ok', data: { id: 1, name: 'Ada' } });
 
+		expect(out.content).toHaveLength(1);
+		expect(out.content[0]).toEqual({ type: 'text', text: 'ok' });
+		expect(out.structuredContent).toEqual({ id: 1, name: 'Ada' });
+	});
+
+	test('inlineJson: true re-adds the fenced JSON block for clients without structuredContent', () => {
+		const out = respond({ summary: 'ok', data: { id: 1, name: 'Ada' } }, { inlineJson: true });
 		expect(out.content).toHaveLength(2);
 		expect(out.content[0]).toEqual({ type: 'text', text: 'ok' });
-		expect(out.content[1]?.type).toBe('text');
 		const fenced = out.content[1] as { type: 'text'; text: string };
 		expect(fenced.text).toContain('```json');
 		expect(fenced.text).toContain('"name": "Ada"');
@@ -101,14 +110,17 @@ import '../tools/broadcasts.js';
 import '../tools/contact-properties.js';
 import '../tools/contacts.js';
 import '../tools/domains.js';
+import '../tools/email-validations.js';
 import '../tools/emails.js';
 import '../tools/inbound-emails.js';
 import '../tools/mailboxes.js';
 import '../tools/segments.js';
+import '../tools/signup-forms.js';
 import '../tools/subscription-topics.js';
 import '../tools/suppressions.js';
 import '../tools/templates.js';
 import '../tools/webhooks.js';
+import '../tools/workflows.js';
 import '../prompts/email-prompts.js';
 import '../resources/poststack-resources.js';
 
@@ -159,6 +171,9 @@ describe('tool registry', () => {
 			'subscription-topics',
 			'contact-properties',
 			'inbound-emails',
+			'workflows',
+			'signup-forms',
+			'email-validations',
 		]);
 		for (const tool of tools) {
 			expect(allowed.has(tool.category), `${tool.name}: bad category ${tool.category}`).toBe(

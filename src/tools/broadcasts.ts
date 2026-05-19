@@ -24,10 +24,10 @@ Example: { segment_id: "seg_abc", from: "Acme <hi@acme.io>", subject: "April upd
 		topic_id: z.number().optional().describe('Subscription topic ID'),
 	},
 	handler: async (params, { poststack }) => {
-		const result = await poststack.broadcasts.create(compact(params));
+		const broadcast = await poststack.broadcasts.create(compact(params));
 		return respond({
-			summary: `Created broadcast "${result.broadcast.subject}" (id ${result.broadcast.publicId}).`,
-			data: shapeBroadcast(result.broadcast),
+			summary: `Created broadcast "${broadcast.subject}" (id ${broadcast.publicId}).`,
+			data: shapeBroadcast(broadcast),
 		});
 	},
 });
@@ -64,8 +64,7 @@ Example: { id: "br_abc" }`,
 		id: z.string().describe('Broadcast ID'),
 	},
 	handler: async ({ id }, { poststack }) => {
-		const result = await poststack.broadcasts.get(id);
-		const b = result.broadcast;
+		const b = await poststack.broadcasts.get(id);
 		return respond({
 			summary: `Broadcast "${b.subject}" (${b.status}) — ${b.deliveredCount}/${b.totalRecipients} delivered, ${b.openedCount} opens, ${b.clickedCount} clicks.`,
 			data: shapeBroadcast(b),
@@ -93,10 +92,10 @@ Example: { id: "br_abc", subject: "April update (revised)" }`,
 		topic_id: z.number().optional().describe('Subscription topic ID'),
 	},
 	handler: async ({ id, ...input }, { poststack }) => {
-		const result = await poststack.broadcasts.update(id, compact(input));
+		const broadcast = await poststack.broadcasts.update(id, compact(input));
 		return respond({
 			summary: `Updated broadcast ${id}.`,
-			data: shapeBroadcast(result.broadcast),
+			data: shapeBroadcast(broadcast),
 		});
 	},
 });

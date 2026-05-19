@@ -37,10 +37,13 @@ function renderTools(): string {
 	out.push(`### Tools (${tools.length})\n`);
 	const categoriesInOrder = [
 		'emails',
+		'email-validations',
 		'contacts',
 		'templates',
 		'broadcasts',
 		'segments',
+		'workflows',
+		'signup-forms',
 		'domains',
 		'mailboxes',
 		'inbound-emails',

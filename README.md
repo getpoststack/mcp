@@ -8,7 +8,7 @@ like Claude, Cursor, and Windsurf send transactional email, draft replies
 from inbound threads, run deliverability checks, summarise broadcasts, and
 more — through one curated tool surface.
 
-84 tools, 5 prompts, and 5 resources, all surfaced over either the local
+102 tools, 5 prompts, and 5 resources, all surfaced over either the local
 stdio bin or the hosted HTTP transport at `https://api.poststack.dev/mcp`.
 
 Full MCP reference: [poststack.dev/docs/mcp](https://poststack.dev/docs/mcp).
@@ -55,7 +55,7 @@ npx @poststack.dev/mcp --print-config claude-desktop
 ### Claude Code
 
 ```bash
-claude mcp add poststack -- npx -y @poststack.dev/mcp -e POSTSTACK_API_KEY=sk_live_your_api_key_here
+claude mcp add poststack -e POSTSTACK_API_KEY=sk_live_your_api_key_here -- npx -y @poststack.dev/mcp
 ```
 
 ### Cursor / VS Code
@@ -90,7 +90,7 @@ Other prompts cover re-engagement, follow-up campaigns to non-clickers, broadcas
 
 <!-- TOOLS:START -->
 
-### Tools (84)
+### Tools (102)
 
 #### emails
 
@@ -102,6 +102,11 @@ Other prompts cover re-engagement, follow-up campaigns to non-clickers, broadcas
 - `reschedule_email` — Reschedule a scheduled email to a new send time.
 - `lint_email` — Run a Rspamd-backed spam pre-flight on a draft email and return the score, action, and per-rule symbols.
 - `preview_email` — Render + lint + measure an email in one shot WITHOUT sending it.
+
+#### email-validations
+
+- `validate_email` — Check whether an email address is safe to send to BEFORE create_contact or send_email.
+- `validate_email_batch` — Validate up to 100 email addresses in a single call. Same checks as validate_email per address.
 
 #### contacts
 
@@ -148,6 +153,28 @@ Other prompts cover re-engagement, follow-up campaigns to non-clickers, broadcas
 - `delete_segment` — Delete a segment definition. Contacts in it are NOT deleted.
 - `add_contacts_to_segment` — Add one or more contacts to a segment.
 - `remove_contact_from_segment` — Remove a single contact from a segment.
+
+#### workflows
+
+- `list_workflows` — List all workflows (event-triggered automation pipelines) defined for this team.
+- `get_workflow` — Get full details of a workflow including its ordered steps.
+- `create_workflow` — Create a new workflow shell (no steps yet, status=draft).
+- `update_workflow` — Update a workflow's name, trigger type, or trigger config.
+- `delete_workflow` — Permanently delete a workflow and its steps. In-flight runs are NOT cancelled — they finish on the live engine.
+- `add_workflow_step` — Append (or insert) a step to a workflow.
+- `update_workflow_step` — Update a step's config. Cannot change step_type or position — delete and re-add for that.
+- `remove_workflow_step` — Remove a step from a workflow. Remaining steps keep their positions (gaps are allowed).
+- `activate_workflow` — Move a workflow from draft/paused to active so new trigger events start runs.
+- `pause_workflow` — Pause an active workflow so new trigger events DO NOT start runs. In-flight runs continue to completion.
+- `trigger_workflow` — Manually fire a workflow for a specific contact. Works for any trigger_type, but most useful for "manual" workflows.
+
+#### signup-forms
+
+- `list_signup_forms` — List embeddable signup forms.
+- `get_signup_form` — Get full details of a signup form including its fields, target segment, and submission count.
+- `create_signup_form` — Create an embeddable signup form. Submissions create a contact and optionally add them to a segment / subscription topic.
+- `update_signup_form` — Update a signup form's fields, target segment/topic, messaging, or active state.
+- `delete_signup_form` — Permanently delete a signup form. Embedded copies on existing pages will fail with 404.
 
 #### domains
 

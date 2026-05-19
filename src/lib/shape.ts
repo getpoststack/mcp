@@ -116,3 +116,19 @@ export function shapeSubscriptionTopic(value: unknown): Obj {
 export function shapeInboundEmail(value: unknown): Obj {
 	return isObject(value) ? dropNullsAndInternals(value) : {};
 }
+
+export function shapeWorkflow(value: unknown): Obj {
+	return isObject(value) ? dropNullsAndInternals(value) : {};
+}
+
+export function shapeWorkflowStep(value: unknown): Obj {
+	return isObject(value) ? dropNullsAndInternals(value) : {};
+}
+
+export function shapeSignupForm(value: unknown): Obj {
+	return isObject(value) ? dropNullsAndInternals(value) : {};
+}
+
+export function shapeEmailValidation(value: unknown): Obj {
+	return isObject(value) ? dropNullsAndInternals(value) : {};
+}

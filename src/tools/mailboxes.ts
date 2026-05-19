@@ -24,7 +24,7 @@ Example: { domainId: 42, localPart: "support", password: "<strong>", displayName
 			.describe('Enable webhook notifications for new mail'),
 	},
 	handler: async (params, { poststack }) => {
-		const { mailbox } = await poststack.mailboxes.create(compact(params));
+		const mailbox = await poststack.mailboxes.create(compact(params));
 		return respond({
 			summary: `Created mailbox ${mailbox.emailAddress} (id ${mailbox.id}).`,
 			data: shapeMailbox(mailbox),
@@ -64,7 +64,7 @@ Example: { id: 17 }`,
 		id: z.number().describe('Mailbox ID'),
 	},
 	handler: async ({ id }, { poststack }) => {
-		const { mailbox } = await poststack.mailboxes.get(id);
+		const mailbox = await poststack.mailboxes.get(id);
 		return respond({
 			summary: `Mailbox ${mailbox.emailAddress} (${mailbox.status}, quota ${mailbox.quotaBytes}).`,
 			data: shapeMailbox(mailbox),
@@ -87,7 +87,7 @@ Example: { id: 17, status: "suspended" }`,
 		webhookEnabled: z.boolean().optional().describe('Enable webhook notifications'),
 	},
 	handler: async ({ id, ...input }, { poststack }) => {
-		const { mailbox } = await poststack.mailboxes.update(id, compact(input));
+		const mailbox = await poststack.mailboxes.update(id, compact(input));
 		return respond({
 			summary: `Updated mailbox ${mailbox.emailAddress}.`,
 			data: shapeMailbox(mailbox),

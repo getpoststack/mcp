@@ -24,8 +24,11 @@ Example: { from: "Ada <ada@example.com>", to: ["new@user.io"], subject: "Welcome
 		tags: z.array(z.string()).optional().describe('Tags for categorization'),
 		scheduled_at: z.string().optional().describe('ISO 8601 datetime to schedule delivery'),
 		template_id: z.string().optional().describe('Template ID to use instead of html/text'),
-		variables: z.record(z.string()).optional().describe('Template variable substitutions'),
-		headers: z.record(z.string()).optional().describe('Custom email headers'),
+		variables: z
+			.record(z.string(), z.string())
+			.optional()
+			.describe('Template variable substitutions'),
+		headers: z.record(z.string(), z.string()).optional().describe('Custom email headers'),
 	},
 	handler: async (params, { poststack }) => {
 		const result = await poststack.emails.send(compact(params));
@@ -57,7 +60,7 @@ Example: { emails: [{ from, to: ["a@x"], subject: "hi", html }] }`,
 					reply_to: z.string().optional(),
 					tags: z.array(z.string()).optional(),
 					template_id: z.string().optional(),
-					variables: z.record(z.string()).optional(),
+					variables: z.record(z.string(), z.string()).optional(),
 				}),
 			)
 			.describe('Array of emails to send'),
@@ -227,7 +230,7 @@ Example: { from: "Acme <hi@acme.io>", to: ["a@b.io"], template_id: "tpl_welcome"
 			.string()
 			.optional()
 			.describe('Template publicId — renders the template instead of using html/text'),
-		variables: z.record(z.string()).optional().describe('Template variables'),
+		variables: z.record(z.string(), z.string()).optional().describe('Template variables'),
 	},
 	handler: async (params, { api }) => {
 		const result = (await api.post('/emails/preview', compact(params))) as {

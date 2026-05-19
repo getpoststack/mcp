@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { describe, expect, test } from 'bun:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -27,6 +30,15 @@ async function setup() {
 }
 
 describe('createMcpServer (in-memory smoke)', () => {
+	test('PACKAGE_VERSION matches package.json', () => {
+		// Drift between PACKAGE_VERSION and package.json#version means the
+		// MCP `initialize` response advertises a different version than what
+		// users `npm install`. Cheap to catch here.
+		const pkgPath = join(import.meta.dir, '..', '..', 'package.json');
+		const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as { version: string };
+		expect(PACKAGE_VERSION).toBe(pkg.version);
+	});
+
 	test('initialize advertises the package identity', async () => {
 		const { client, server } = await setup();
 		try {

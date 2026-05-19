@@ -36,10 +36,10 @@ Example: { url: "https://hooks.acme.io/poststack", events: ["email.bounced", "em
 		events: z.array(z.enum(WEBHOOK_EVENTS)).describe('Events to subscribe to'),
 	},
 	handler: async (params, { poststack }) => {
-		const result = await poststack.webhooks.create(params);
+		const { webhook, signingSecret } = await poststack.webhooks.create(params);
 		return respond({
-			summary: `Created webhook ${result.id} subscribed to ${result.events.length} event(s).`,
-			data: shapeWebhook(result),
+			summary: `Created webhook ${webhook.id} subscribed to ${webhook.events.length} event(s). Store the signing secret — only shown once.`,
+			data: { ...shapeWebhook(webhook), signingSecret },
 		});
 	},
 });

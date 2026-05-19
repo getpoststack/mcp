@@ -1,5 +1,6 @@
 {
 	"compilerOptions": {
+		"lib": ["ESNext", "DOM"],
 		"target": "ESNext",
 		"module": "ESNext",
 		"moduleResolution": "bundler",
@@ -12,7 +13,9 @@
 		"noEmit": true,
 		"outDir": "dist",
 		"rootDir": "src",
-		"declaration": true
+		"declaration": true,
+		"types": ["bun"],
+		"ignoreDeprecations": "6.0"
 	},
 	"include": ["src"]
 }

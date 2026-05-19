@@ -19,14 +19,17 @@ import './tools/broadcasts.js';
 import './tools/contact-properties.js';
 import './tools/contacts.js';
 import './tools/domains.js';
+import './tools/email-validations.js';
 import './tools/emails.js';
 import './tools/inbound-emails.js';
 import './tools/mailboxes.js';
 import './tools/segments.js';
+import './tools/signup-forms.js';
 import './tools/subscription-topics.js';
 import './tools/suppressions.js';
 import './tools/templates.js';
 import './tools/webhooks.js';
+import './tools/workflows.js';
 
 export interface CreateServerOptions {
 	/** PostStack API key (sk_live_… or sk_test_…). Required. */
@@ -48,7 +51,12 @@ export interface CreateServerOptions {
 }
 
 export const PACKAGE_NAME = 'poststack';
-export const PACKAGE_VERSION = '0.2.0';
+// Keep this in lock-step with package.json#version. The simplest way to
+// guarantee that is to read it at build time, but tsup/esbuild's `define`
+// would require running through a transform we don't otherwise need; for
+// now we hardcode it and pair it with a string-equality smoke test in
+// server-factory.test.ts to catch drift on every CI run.
+export const PACKAGE_VERSION = '0.3.0';
 
 /**
  * Build a fully-wired MCP server. Used by both the stdio CLI entry-point

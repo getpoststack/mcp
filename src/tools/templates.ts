@@ -182,7 +182,7 @@ Example: { template_id: "tpl_welcome", variables: { first_name: "Ada" } }`,
 	input: {
 		template_id: z.string().describe('Template publicId'),
 		variables: z
-			.record(z.string())
+			.record(z.string(), z.string())
 			.optional()
 			.describe('Variable substitutions (string values only)'),
 	},

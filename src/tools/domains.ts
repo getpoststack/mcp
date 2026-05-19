@@ -14,10 +14,7 @@ Returns: shaped domain with dnsRecords[] and pending status.
 Example: { name: "send.acme.io", region: "eu-west-1" }`,
 	input: {
 		name: z.string().describe('Domain name (e.g. "example.com")'),
-		region: z
-			.enum(['eu-west-1', 'us-east-1', 'sa-east-1', 'ap-northeast-1'])
-			.optional()
-			.describe('Sending region'),
+		region: z.enum(['eu-west-1']).optional().describe('Sending region (EU-only platform)'),
 		custom_return_path: z.string().optional().describe('Custom return-path subdomain'),
 		open_tracking: z.boolean().optional().describe('Enable open tracking'),
 		click_tracking: z.boolean().optional().describe('Enable click tracking'),

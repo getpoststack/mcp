@@ -43,8 +43,13 @@ if (printIdx !== -1) {
 	}
 
 	if (target === 'claude-code') {
+		// `claude mcp add` takes options BEFORE the `--` separator and the
+		// command/args AFTER it. `-e KEY=VAL` is an option of `claude mcp add`,
+		// not of the spawned command, so it must precede `--`. Re-verify
+		// against `claude mcp add --help` before each release in case the
+		// flag layout changes upstream.
 		process.stdout.write(
-			`claude mcp add poststack -- npx -y @poststack.dev/mcp -e POSTSTACK_API_KEY=${apiKeyPlaceholder}\n`,
+			`claude mcp add poststack -e POSTSTACK_API_KEY=${apiKeyPlaceholder} -- npx -y @poststack.dev/mcp\n`,
 		);
 		process.exit(0);
 	}

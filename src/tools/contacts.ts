@@ -17,7 +17,7 @@ Example: { email: "ada@lovelace.io", first_name: "Ada", properties: { plan: "pro
 		first_name: z.string().optional().describe('First name'),
 		last_name: z.string().optional().describe('Last name'),
 		unsubscribed: z.boolean().optional().describe('Whether the contact is unsubscribed'),
-		properties: z.record(z.unknown()).optional().describe('Custom properties'),
+		properties: z.record(z.string(), z.unknown()).optional().describe('Custom properties'),
 	},
 	handler: async (params, { poststack }) => {
 		const result = await poststack.contacts.create(compact(params));
@@ -82,7 +82,7 @@ Example: { id: "con_abc123", properties: { plan: "scale" } }`,
 		first_name: z.string().optional().describe('First name'),
 		last_name: z.string().optional().describe('Last name'),
 		unsubscribed: z.boolean().optional().describe('Whether the contact is unsubscribed'),
-		properties: z.record(z.unknown()).optional().describe('Custom properties'),
+		properties: z.record(z.string(), z.unknown()).optional().describe('Custom properties'),
 	},
 	handler: async ({ id, ...input }, { poststack }) => {
 		const result = await poststack.contacts.update(id, compact(input));
@@ -139,7 +139,7 @@ When to use: agent has an email address (e.g. from a webhook, signup, or user me
 Returns: shaped contact (id, email, names, properties, unsubscribed, createdAt).
 Example: { email: "ada@lovelace.io" }`,
 	input: {
-		email: z.string().email().describe('Email address to look up (case-insensitive)'),
+		email: z.email().describe('Email address to look up (case-insensitive)'),
 	},
 	handler: async ({ email }, { poststack }) => {
 		const contact = await poststack.contacts.getByEmail(email);
@@ -158,7 +158,7 @@ When to use: investigate a specific contact's engagement history before sending 
 Returns: { contact_id, email, total, events: { sent, delivered, opened, clicked, bounced, complained, failed, other } } where each is an array of { event_id, event_type, created_at, email_id, subject, from, geo_country, ua_client, is_prefetch, metadata }.
 Example: { email: "ada@lovelace.io", limit: 20 }`,
 	input: {
-		email: z.string().email().optional().describe('Contact email (alternative to id)'),
+		email: z.email().optional().describe('Contact email (alternative to id)'),
 		id: z
 			.number()
 			.int()
@@ -219,7 +219,7 @@ When to use: agent wants to qualify a contact before sending — e.g. "is Ada a 
 Returns: { segment, last_engaged_at, engagement_calculated_at, lifetime_sent, lifetime_delivered, lifetime_opened, lifetime_clicked, open_rate, click_rate, last_open, last_click, top_tags: [{ tag, count }] }.
 Example: { email: "ada@lovelace.io" }`,
 	input: {
-		email: z.string().email().optional().describe('Contact email (alternative to id)'),
+		email: z.email().optional().describe('Contact email (alternative to id)'),
 		id: z
 			.number()
 			.int()

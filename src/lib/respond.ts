@@ -8,11 +8,23 @@ interface RespondInput {
 export const SUMMARY_MAX_LEN = 500;
 
 /**
- * Build an MCP tool response with a 1–3 line plain-text summary, a fenced
- * JSON block for human readability, and a structuredContent object that
- * agents can parse without re-tokenising the JSON text.
+ * Build an MCP tool response. The MCP spec (2025-06-18 schema) allows both
+ * `content[]` text blocks and a `structuredContent` object on the same result;
+ * agents that understand structuredContent parse it directly, agents that
+ * don't fall back to the text blocks.
+ *
+ * Earlier versions of this helper emitted both: a plain-text summary AND a
+ * fenced JSON block duplicating the structured payload, which doubled token
+ * cost on every list/get call. We now emit just the summary text + the
+ * structuredContent object, so agents pay for the JSON exactly once.
+ *
+ * If a caller explicitly wants the payload inlined as text (rare; mainly
+ * for clients that ignore structuredContent), pass `inlineJson: true`.
  */
-export function respond({ summary, data }: RespondInput): CallToolResult {
+export function respond(
+	{ summary, data }: RespondInput,
+	options: { inlineJson?: boolean } = {},
+): CallToolResult {
 	const trimmed = summary.trim();
 	if (trimmed.length === 0) {
 		throw new Error('respond(): summary must be non-empty');
@@ -23,7 +35,7 @@ export function respond({ summary, data }: RespondInput): CallToolResult {
 
 	const blocks: ContentBlock[] = [{ type: 'text', text: trimmed }];
 
-	if (data !== undefined) {
+	if (data !== undefined && options.inlineJson) {
 		blocks.push({
 			type: 'text',
 			text: '```json\n' + JSON.stringify(data, null, 2) + '\n```',
@@ -37,9 +49,19 @@ export function respond({ summary, data }: RespondInput): CallToolResult {
 	return result;
 }
 
-export function respondError(message: string, data?: unknown): CallToolResult {
+/**
+ * Error variant. The summary becomes `Error: <message>`; structuredContent
+ * carries the structured detail (status code, code, etc.) so the agent can
+ * branch on it without parsing the text. Same de-duplication rationale as
+ * respond() — JSON-as-text is opt-in via `inlineJson`.
+ */
+export function respondError(
+	message: string,
+	data?: unknown,
+	options: { inlineJson?: boolean } = {},
+): CallToolResult {
 	const blocks: ContentBlock[] = [{ type: 'text', text: `Error: ${message}` }];
-	if (data !== undefined) {
+	if (data !== undefined && options.inlineJson) {
 		blocks.push({
 			type: 'text',
 			text: '```json\n' + JSON.stringify(data, null, 2) + '\n```',
