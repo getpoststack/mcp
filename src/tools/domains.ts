@@ -91,15 +91,37 @@ Example: { id: 42 }`,
 defineTool({
 	name: 'update_domain',
 	category: 'domains',
-	description: `Update domain settings (open/click tracking, TLS mode).
-When to use: toggle tracking on/off, or switch between opportunistic and enforced TLS.
+	description: `Update domain settings (tracking, TLS, inbound, BIMI, sending stream).
+When to use: toggle tracking on/off, switch TLS modes, enable inbound webhook receiving + catch-all routing, set BIMI logo, or pin a domain to a specific sending stream.
 Returns: shaped domain with updated settings.
-Example: { id: 42, click_tracking: false, tls_mode: "enforced" }`,
+Example: { id: 42, click_tracking: false, tls_mode: "enforced", inbound_enabled: true }`,
 	input: {
 		id: z.number().describe('Domain ID'),
 		open_tracking: z.boolean().optional().describe('Enable/disable open tracking'),
 		click_tracking: z.boolean().optional().describe('Enable/disable click tracking'),
+		tracking_domain: z
+			.string()
+			.nullable()
+			.optional()
+			.describe('Custom CNAME host used for open/click tracking links; pass null to clear'),
 		tls_mode: z.enum(['opportunistic', 'enforced']).optional().describe('TLS enforcement mode'),
+		inbound_enabled: z
+			.boolean()
+			.optional()
+			.describe('Route incoming mail for this domain into PostStack inbound webhooks'),
+		catch_all: z
+			.boolean()
+			.optional()
+			.describe('Accept mail to any local-part on this domain (requires inbound_enabled)'),
+		stream_preference: z
+			.enum(['any', 'transactional', 'marketing', 'notification'])
+			.optional()
+			.describe('Constrain outbound sends from this domain to a specific IP stream'),
+		bimi_logo_url: z
+			.string()
+			.nullable()
+			.optional()
+			.describe('HTTPS URL to an SVG BIMI logo (max 2048 chars); pass null to clear'),
 	},
 	handler: async ({ id, ...input }, { poststack }) => {
 		const result = await poststack.domains.update(id, compact(input));

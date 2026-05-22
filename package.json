@@ -1,6 +1,6 @@
 {
 	"name": "@poststack.dev/mcp",
-	"version": "0.3.0",
+	"version": "0.3.1",
 	"description": "MCP server for interacting with the PostStack Email API",
 	"type": "module",
 	"main": "./dist/index.js",
@@ -47,7 +47,7 @@
 	},
 	"dependencies": {
 		"@modelcontextprotocol/sdk": "^1.29.0",
-		"@poststack.dev/sdk": "^0.7.0",
+		"@poststack.dev/sdk": "^0.7.1",
 		"zod": "^4.4"
 	},
 	"devDependencies": {

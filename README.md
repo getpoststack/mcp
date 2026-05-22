@@ -182,7 +182,7 @@ Other prompts cover re-engagement, follow-up campaigns to non-clickers, broadcas
 - `list_domains` — List sending domains.
 - `get_domain` — Get domain details including DNS records and verification status.
 - `verify_domain` — Trigger DNS verification for a domain.
-- `update_domain` — Update domain settings (open/click tracking, TLS mode).
+- `update_domain` — Update domain settings (tracking, TLS, inbound, BIMI, sending stream).
 - `delete_domain` — Permanently delete a sending domain (irreversible — historical email records remain).
 - `check_deliverability` — Check whether a from-address is safe to send from RIGHT NOW.
 
