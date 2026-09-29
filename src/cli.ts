@@ -1,5 +1,6 @@
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 
+import { isPrintConfigTarget, PRINT_CONFIG_TARGETS, renderClientConfig } from './print-config.js';
 import { createMcpServer, type ToolCallEvent } from './server-factory.js';
 
 // ─── --print-config <client> ─────────────────────────────────────────
@@ -12,47 +13,16 @@ const args = process.argv.slice(2);
 const printIdx = args.indexOf('--print-config');
 if (printIdx !== -1) {
 	const target = args[printIdx + 1];
-	const validTargets = new Set(['claude-desktop', 'cursor', 'claude-code']);
-	if (!target || !validTargets.has(target)) {
+	if (!isPrintConfigTarget(target)) {
 		console.error(
-			`Usage: poststack-mcp --print-config <${[...validTargets].join('|')}>\n` +
+			`Usage: poststack-mcp --print-config <${PRINT_CONFIG_TARGETS.join('|')}>\n` +
 				`(--print-config emits a config snippet to stdout; you still need to put your API key into it.)`,
 		);
 		process.exit(1);
 	}
 	const apiKeyPlaceholder = process.env['POSTSTACK_API_KEY'] ?? 'sk_live_your_api_key_here';
-
-	if (target === 'claude-desktop' || target === 'cursor') {
-		const config = {
-			mcpServers: {
-				poststack: {
-					command: 'npx',
-					args: ['-y', '@poststack.dev/mcp'],
-					env: {
-						POSTSTACK_API_KEY: apiKeyPlaceholder,
-					},
-				},
-			},
-		};
-		// claude-desktop expects the full file shape; cursor wants only the
-		// inner server map. Cheaper to special-case here than to maintain two
-		// templates that diverge.
-		const payload = target === 'cursor' ? config.mcpServers : config;
-		process.stdout.write(JSON.stringify(payload, null, '\t') + '\n');
-		process.exit(0);
-	}
-
-	if (target === 'claude-code') {
-		// `claude mcp add` takes options BEFORE the `--` separator and the
-		// command/args AFTER it. `-e KEY=VAL` is an option of `claude mcp add`,
-		// not of the spawned command, so it must precede `--`. Re-verify
-		// against `claude mcp add --help` before each release in case the
-		// flag layout changes upstream.
-		process.stdout.write(
-			`claude mcp add poststack -e POSTSTACK_API_KEY=${apiKeyPlaceholder} -- npx -y @poststack.dev/mcp\n`,
-		);
-		process.exit(0);
-	}
+	process.stdout.write(renderClientConfig(target, apiKeyPlaceholder));
+	process.exit(0);
 }
 
 const apiKey = process.env['POSTSTACK_API_KEY'];

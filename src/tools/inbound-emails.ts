@@ -8,13 +8,17 @@ import { defineTool } from '../registry.js';
 defineTool({
 	name: 'list_inbound_emails',
 	category: 'inbound-emails',
-	description: `List inbound emails received by mailboxes on this account.
+	description: `List inbound emails received on this team's domains, newest first (one row per delivered-to recipient).
 When to use: triage support inbox, find a recent message to inspect, or filter for messages needing reply.
-Returns: { data: [...], meta } shaped — id, from, subject, receivedAt per message.
-Example: { per_page: 20 }`,
+Returns: { data: [...], meta: { page, perPage, total, totalPages } } — id (numeric; pass it to get_inbound_email), fromAddress, fromName, toAddress, subject, createdAt, spamVerdict, strippedReply per message. per_page defaults to 20 (max 100). A domain this team does not own returns an empty page.
+Example: { per_page: 20, domain: "acme.io" }`,
 	input: {
 		page: z.number().optional().describe('Page number'),
-		per_page: z.number().optional().describe('Results per page'),
+		per_page: z.number().optional().describe('Results per page (default 20, max 100)'),
+		domain: z
+			.string()
+			.optional()
+			.describe('Filter to inbound emails received on this owned domain (e.g. "acme.io")'),
 	},
 	handler: async (params, { api }) => {
 		const result = await api.get<unknown>('/inbound', params);
@@ -76,6 +80,9 @@ defineTool({
 	category: 'inbound-emails',
 	description: `Send a reply to an inbound email (subject and threading headers are set automatically).
 When to use: the agent has drafted a reply body and wants to dispatch it. Quote the original message in the body if needed.
+Signature: if "from" is a mailbox on this account with a signature, it is appended automatically,
+below any quoted original. Do NOT write the sender's name, title, phone or company into the body —
+reconstructing an identity from memory on each reply is how it drifts out of step with the real one.
 Returns: { id } of the new outbound email.
 Example: { id: 7, from: "support@acme.io", html: "<p>Thanks for reaching out…</p>" }`,
 	input: {
@@ -101,17 +108,21 @@ defineTool({
 	description: `Forward an inbound email to other recipients with an optional cover note.
 When to use: route a message to a teammate or another address.
 Returns: { id } of the forwarded outbound email.
-Example: { id: 7, from: "support@acme.io", to: ["dev@acme.io"], message: "FYI" }`,
+Suppressed addresses in to/cc/bcc are dropped, as for any send.
+Example: { id: 7, from: "support@acme.io", to: ["dev@acme.io"], cc: ["lead@acme.io"], message: "FYI" }`,
 	input: {
 		id: z.number().describe('Inbound email ID to forward'),
 		from: z.string().describe('Sender email address'),
-		to: z.array(z.string()).describe('Recipient email addresses'),
+		to: z.array(z.string()).describe('Recipient email addresses (1-50)'),
+		cc: z.array(z.string()).optional().describe('CC recipients (up to 50)'),
+		bcc: z.array(z.string()).optional().describe('BCC recipients (up to 50)'),
 		message: z.string().optional().describe('Additional message to include'),
 	},
 	handler: async ({ id, ...input }, { api }) => {
 		const result = await api.post<unknown>(`/inbound/${id}/forward`, input);
+		const total = input.to.length + (input.cc?.length ?? 0) + (input.bcc?.length ?? 0);
 		return respond({
-			summary: `Forwarded inbound ${id} to ${input.to.length} recipient(s).`,
+			summary: `Forwarded inbound ${id} to ${total} recipient(s).`,
 			data: shape(result),
 		});
 	},
@@ -122,7 +133,11 @@ defineTool({
 	category: 'inbound-emails',
 	description: `Build a reply-draft skeleton for an inbound email — proper threading, quoted original, salutation/sign-off, suggested from + subject. Heuristic only; the agent fills in the body text.
 When to use: agent received an inbound email and wants to reply. Call this to get the draft scaffold, fill in body_placeholder with the actual reply, then call reply_to_inbound_email.
-Returns: { inbound, suggested_from, suggested_subject, salutation, body_placeholder, quoted_html, quoted_text, threading: { in_reply_to, references }, suggested_html, suggested_text }.
+Returns: { inbound, suggested_from, suggested_subject, salutation, body_placeholder, quoted_html, quoted_text, threading: { in_reply_to, references }, suggested_html, suggested_text, signs_automatically }.
+signs_automatically true means the sending mailbox has a stored signature and suggested_html/_text
+carry a {{signature}} tag where it goes. Leave that tag alone and do NOT write a name, title, phone
+number or company under the message — reconstructing those from memory is how they end up
+contradicting the real ones, and the draft looks fine either way.
 Example: { inbound_id: 7, tone: "friendly" }`,
 	input: {
 		inbound_id: z.number().int().positive().describe('Inbound email ID to reply to'),

@@ -18,6 +18,7 @@ import './tools/api-keys.js';
 import './tools/broadcasts.js';
 import './tools/contact-properties.js';
 import './tools/contacts.js';
+import './tools/deliverability.js';
 import './tools/domains.js';
 import './tools/email-validations.js';
 import './tools/emails.js';
@@ -56,7 +57,7 @@ export const PACKAGE_NAME = 'poststack';
 // would require running through a transform we don't otherwise need; for
 // now we hardcode it and pair it with a string-equality smoke test in
 // server-factory.test.ts to catch drift on every CI run.
-export const PACKAGE_VERSION = '0.3.0';
+export const PACKAGE_VERSION = '0.7.0';
 
 /**
  * Build a fully-wired MCP server. Used by both the stdio CLI entry-point

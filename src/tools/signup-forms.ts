@@ -91,7 +91,9 @@ Example: { name: "Newsletter signup", segment_id: "seg_newsletter", fields: [{ n
 			.array(formFieldSchema)
 			.min(1)
 			.max(10)
-			.describe('Form fields, 1–10. Should include at least one email field.'),
+			.describe(
+				'Form fields, 1–10. Should include at least one email field. A field whose name matches a contact property key is saved to that property on submit (type-checked); other extra fields are ignored.',
+			),
 		success_message: z
 			.string()
 			.max(500)

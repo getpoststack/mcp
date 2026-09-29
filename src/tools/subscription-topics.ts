@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { compact } from '../lib/compact.js';
 import { respond } from '../lib/respond.js';
 import { shape, shapeSubscriptionTopic } from '../lib/shape.js';
 import { defineTool } from '../registry.js';
@@ -15,13 +16,11 @@ Example: { name: "Product Updates", description: "Monthly product news" }`,
 		name: z.string().describe('Topic name (e.g. "Product Updates")'),
 		description: z.string().optional().describe('Topic description'),
 	},
-	handler: async (params, { api }) => {
-		const result = await api.post<unknown>('/subscription-topics', params);
-		const shaped = shapeSubscriptionTopic(result);
-		const name = typeof shaped['name'] === 'string' ? shaped['name'] : 'topic';
+	handler: async (params, { poststack }) => {
+		const { topic } = await poststack.subscriptionTopics.create(compact(params));
 		return respond({
-			summary: `Created subscription topic "${name}".`,
-			data: shaped,
+			summary: `Created subscription topic "${topic.name}".`,
+			data: shapeSubscriptionTopic(topic),
 		});
 	},
 });
@@ -34,13 +33,12 @@ When to use: pick a topic_id for a broadcast, or audit which preferences exist.
 Returns: { items: [topic, ...] } shaped.
 Example: {}`,
 	input: {},
-	handler: async (_args, { api }) => {
-		const result = await api.get<unknown>('/subscription-topics');
-		const shaped = shape(result);
-		const items = Array.isArray(shaped) ? shaped : [];
+	handler: async (_args, { poststack }) => {
+		const { topics } = await poststack.subscriptionTopics.list();
+		const items = topics.map(shapeSubscriptionTopic);
 		return respond({
 			summary: `Found ${items.length} subscription topic(s).`,
-			data: { items: shaped },
+			data: { items },
 		});
 	},
 });
@@ -51,15 +49,17 @@ defineTool({
 	description: `Permanently delete a subscription topic. Subscriptions are removed.
 When to use: a topic is being retired. Confirm with the user.
 Returns: { success: boolean }.
-Example: { id: 3 }`,
+Example: { id: "top_abc" }`,
 	input: {
-		id: z.number().describe('Topic ID to delete'),
+		id: z.string().describe('Topic publicId to delete, e.g. top_abc'),
 	},
-	handler: async ({ id }, { api }) => {
-		const result = await api.delete<unknown>(`/subscription-topics/${id}`);
+	handler: async ({ id }, { poststack }) => {
+		const result = await poststack.subscriptionTopics.delete(id);
 		return respond({
-			summary: `Deleted subscription topic ${id}.`,
-			data: shape(result),
+			summary: result.success
+				? `Deleted subscription topic ${id}.`
+				: `Could not delete subscription topic ${id}.`,
+			data: result,
 		});
 	},
 });
@@ -67,22 +67,26 @@ Example: { id: 3 }`,
 defineTool({
 	name: 'get_contact_subscriptions',
 	category: 'subscription-topics',
-	description: `List the subscription topics a contact is currently opted in to.
-When to use: check whether a contact is subscribed to a specific topic before sending.
-Returns: { items: [{ topicId, subscribedAt }] }.
+	description: `List a contact's explicit subscription-topic choices.
+When to use: check whether a contact is subscribed to a specific topic before sending. Topics are opt-out: a topic with NO entry here means the contact IS subscribed; subscribed=false is an opt-out (topic-scoped broadcasts skip them).
+Returns: { items: [{ topic_id (top_…), topic_name, subscribed, updated_at }] }.
 Example: { contact_id: "con_abc" }`,
 	input: {
-		contact_id: z.string().describe('Contact ID'),
+		contact_id: z.string().describe('Contact publicId, e.g. con_abc'),
 	},
-	handler: async ({ contact_id }, { api }) => {
-		const result = await api.get<unknown>(
-			`/subscription-topics/contacts/${encodeURIComponent(contact_id)}/subscriptions`,
-		);
-		const shaped = shape(result);
-		const items = Array.isArray(shaped) ? shaped : [];
+	handler: async ({ contact_id }, { poststack }) => {
+		const { subscriptions } =
+			await poststack.subscriptionTopics.getContactSubscriptions(contact_id);
+		const items = subscriptions.map((s) => ({
+			topic_id: s.topic?.publicId ?? null,
+			topic_name: s.topic?.name ?? null,
+			subscribed: s.subscribed,
+			updated_at: s.updatedAt,
+		}));
+		const optedOut = items.filter((i) => !i.subscribed).length;
 		return respond({
-			summary: `Contact ${contact_id} is subscribed to ${items.length} topic(s).`,
-			data: { items: shaped },
+			summary: `Contact ${contact_id} has ${items.length} explicit topic choice(s): ${items.length - optedOut} subscribed, ${optedOut} opted out. Topics not listed default to subscribed.`,
+			data: { items },
 		});
 	},
 });
@@ -93,19 +97,16 @@ defineTool({
 	description: `Opt a contact in to a subscription topic.
 When to use: explicit user consent ("subscribe me to product updates").
 Returns: shaped subscription record.
-Example: { contact_id: "con_abc", topic_id: 3 }`,
+Example: { contact_id: "con_abc", topic_id: "top_abc" }`,
 	input: {
-		contact_id: z.string().describe('Contact ID'),
-		topic_id: z.number().describe('Topic ID to subscribe to'),
+		contact_id: z.string().describe('Contact publicId, e.g. con_abc'),
+		topic_id: z.string().describe('Topic publicId to subscribe to, e.g. top_abc'),
 	},
-	handler: async ({ contact_id, topic_id }, { api }) => {
-		const result = await api.post<unknown>(
-			`/subscription-topics/contacts/${encodeURIComponent(contact_id)}/subscriptions`,
-			{ topic_id },
-		);
+	handler: async ({ contact_id, topic_id }, { poststack }) => {
+		const result = await poststack.subscriptionTopics.subscribe(contact_id, topic_id);
 		return respond({
 			summary: `Subscribed contact ${contact_id} to topic ${topic_id}.`,
-			data: shape(result),
+			data: shape(result.subscription),
 		});
 	},
 });
@@ -115,19 +116,19 @@ defineTool({
 	category: 'subscription-topics',
 	description: `Opt a contact out of a subscription topic.
 When to use: explicit user opt-out for a single preference (the contact remains in other topics and the global list).
-Returns: { success: boolean }.
-Example: { contact_id: "con_abc", topic_id: 3 }`,
+Returns: shaped subscription record (subscribed=false).
+Example: { contact_id: "con_abc", topic_id: "top_abc" }`,
 	input: {
-		contact_id: z.string().describe('Contact ID'),
-		topic_id: z.number().describe('Topic ID to unsubscribe from'),
+		contact_id: z.string().describe('Contact publicId, e.g. con_abc'),
+		topic_id: z.string().describe('Topic publicId to unsubscribe from, e.g. top_abc'),
 	},
-	handler: async ({ contact_id, topic_id }, { api }) => {
-		const result = await api.delete<unknown>(
-			`/subscription-topics/contacts/${encodeURIComponent(contact_id)}/subscriptions/${topic_id}`,
-		);
+	handler: async ({ contact_id, topic_id }, { poststack }) => {
+		// The API returns the upserted row, not { success } — the old check read
+		// an absent field and reported every successful opt-out as a failure.
+		const result = await poststack.subscriptionTopics.unsubscribe(contact_id, topic_id);
 		return respond({
 			summary: `Unsubscribed contact ${contact_id} from topic ${topic_id}.`,
-			data: shape(result),
+			data: shape(result.subscription),
 		});
 	},
 });

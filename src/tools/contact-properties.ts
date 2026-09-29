@@ -76,8 +76,8 @@ Example: { id: 5, options: ["free","pro","scale","enterprise"] }`,
 defineTool({
 	name: 'delete_contact_property',
 	category: 'contact-properties',
-	description: `Remove a custom contact property definition. Existing contact values for this property are dropped.
-When to use: a property is unused and being retired. Confirm with the user — values are not recoverable.
+	description: `Remove a custom contact property definition. Values already stored on contacts are left in place (they stay in each contact's properties; only the definition — its label, type and options — is deleted).
+When to use: a property is unused and being retired. To clear the stored values too, update_contact each affected contact.
 Returns: { success: boolean }.
 Example: { id: 5 }`,
 	input: {

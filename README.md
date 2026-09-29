@@ -8,7 +8,7 @@ like Claude, Cursor, and Windsurf send transactional email, draft replies
 from inbound threads, run deliverability checks, summarise broadcasts, and
 more — through one curated tool surface.
 
-102 tools, 5 prompts, and 5 resources, all surfaced over either the local
+117 tools, 5 prompts, and 5 resources, all surfaced over either the local
 stdio bin or the hosted HTTP transport at `https://api.poststack.dev/mcp`.
 
 Full MCP reference: [poststack.dev/docs/mcp](https://poststack.dev/docs/mcp).
@@ -60,13 +60,16 @@ claude mcp add poststack -e POSTSTACK_API_KEY=sk_live_your_api_key_here -- npx -
 
 ### Cursor / VS Code
 
-Same JSON shape as Claude Desktop, in the editor's MCP settings.
+Same JSON shape as Claude Desktop, in the editor's MCP settings (Cursor:
+`~/.cursor/mcp.json`, or `.cursor/mcp.json` in a project).
+`npx @poststack.dev/mcp --print-config cursor` prints the whole file.
 
 ## Environment variables
 
 | Variable              | Required | Description                                                 |
 | --------------------- | -------- | ----------------------------------------------------------- |
 | `POSTSTACK_API_KEY`   | yes      | PostStack API key (`sk_live_…` or `sk_test_…`)              |
+| `POSTSTACK_BASE_URL`  | no       | API origin (default `https://api.poststack.dev`)            |
 | `POSTSTACK_MCP_TRACE` | no       | Set to `1` to emit per-tool-call NDJSON telemetry to stderr |
 
 ## What the agent gets
@@ -90,7 +93,7 @@ Other prompts cover re-engagement, follow-up campaigns to non-clickers, broadcas
 
 <!-- TOOLS:START -->
 
-### Tools (102)
+### Tools (117)
 
 #### emails
 
@@ -110,6 +113,9 @@ Other prompts cover re-engagement, follow-up campaigns to non-clickers, broadcas
 
 #### contacts
 
+- `get_contact_activity` — Get a contact's recent email-event timeline grouped by event type (sent / delivered / opened / clicked / bounced / complained / failed).
+- `get_engagement_summary` — Get a single contact's engagement summary: segment + lifetime counts + open / click rates + last open / click + top tags.
+- `search_contacts` — Search contacts with filters (segment, engagement, unsubscribed) and a fuzzy query across email/first_name/last_name. Adds a match_reason on each row indicating which field matched the query.
 - `create_contact` — Create a new contact (person who can receive emails / broadcasts).
 - `list_contacts` — List contacts with optional search and segment filtering.
 - `get_contact` — Get full details of a contact by id.
@@ -117,9 +123,6 @@ Other prompts cover re-engagement, follow-up campaigns to non-clickers, broadcas
 - `delete_contact` — Permanently delete a contact (irreversible — use unsubscribe_contact for opt-outs).
 - `unsubscribe_contact` — Mark a contact as unsubscribed from all email (preserves the contact record).
 - `get_contact_by_email` — Look up a contact by their email address.
-- `get_contact_activity` — Get a contact's recent email-event timeline grouped by event type (sent / delivered / opened / clicked / bounced / complained / failed).
-- `get_engagement_summary` — Get a single contact's engagement summary: segment + lifetime counts + open / click rates + last open / click + top tags.
-- `search_contacts` — Search contacts with filters (segment, engagement, unsubscribed) and a fuzzy query across email/first_name/last_name. Adds a match_reason on each row indicating which field matched the query.
 
 #### templates
 
@@ -130,16 +133,17 @@ Other prompts cover re-engagement, follow-up campaigns to non-clickers, broadcas
 - `delete_template` — Permanently delete a template (irreversible).
 - `publish_template` — Mark a template as published so it can be referenced by send_email.
 - `unpublish_template` — Mark a template as unpublished so it cannot be sent.
-- `duplicate_template` — Create a copy of an existing template (new id, same body, name suffixed " (copy)").
+- `duplicate_template` — Create a copy of an existing template: new id, same subject/body/variables/editor blocks, named "Copy of <name>", version 1, unpublished.
 - `render_template` — Server-side render a template with the provided variables.
 
 #### broadcasts
 
-- `create_broadcast` — Create a draft broadcast targeted at a segment.
+- `create_broadcast` — Create a draft broadcast targeted at a segment, optionally scoped to a subscription topic.
 - `list_broadcasts` — List broadcasts.
 - `get_broadcast` — Get a broadcast's details and aggregate delivery stats.
 - `update_broadcast` — Edit a draft broadcast in place. Only draft broadcasts can be updated.
 - `send_broadcast` — Dispatch a draft broadcast to its segment immediately.
+- `resend_broadcast` — Resend a sent broadcast to the subset that didn't open or didn't click — a fresh broadcast is created targeting an auto-built segment of those recipients.
 - `cancel_broadcast` — Cancel a queued or sending broadcast.
 - `broadcast_performance` — Get broadcast performance — either for one broadcast (variant breakdown if A/B) or for a leaderboard ranked by a chosen metric.
 - `find_non_clickers` — List contacts who received a broadcast but did NOT click any tracked link in it.
@@ -157,16 +161,18 @@ Other prompts cover re-engagement, follow-up campaigns to non-clickers, broadcas
 #### workflows
 
 - `list_workflows` — List all workflows (event-triggered automation pipelines) defined for this team.
-- `get_workflow` — Get full details of a workflow including its ordered steps.
-- `create_workflow` — Create a new workflow shell (no steps yet, status=draft).
+- `get_workflow` — Get a workflow's metadata and its graph (nodes + edges).
+- `create_workflow` — Create a new workflow (status=draft). Starts with a single trigger node and no other nodes.
 - `update_workflow` — Update a workflow's name, trigger type, or trigger config.
-- `delete_workflow` — Permanently delete a workflow and its steps. In-flight runs are NOT cancelled — they finish on the live engine.
-- `add_workflow_step` — Append (or insert) a step to a workflow.
-- `update_workflow_step` — Update a step's config. Cannot change step_type or position — delete and re-add for that.
-- `remove_workflow_step` — Remove a step from a workflow. Remaining steps keep their positions (gaps are allowed).
+- `delete_workflow` — Permanently delete a workflow, its graph (nodes + edges) and its run history. Only a draft or paused workflow can be deleted — an active one fails with 422 (pause_workflow first). Runs still in progress are deleted with it and take no further steps.
+- `add_workflow_node` — Add a node to a workflow's graph and (by default) wire it after an existing node.
+- `connect_workflow_nodes` — Add an edge between two nodes.
+- `update_workflow_node` — Replace a node's config. Cannot change its type or edges (use connect_workflow_nodes / remove_workflow_node).
+- `remove_workflow_node` — Remove a node and every edge touching it. Confirm with the user first.
 - `activate_workflow` — Move a workflow from draft/paused to active so new trigger events start runs.
 - `pause_workflow` — Pause an active workflow so new trigger events DO NOT start runs. In-flight runs continue to completion.
-- `trigger_workflow` — Manually fire a workflow for a specific contact. Works for any trigger_type, but most useful for "manual" workflows.
+- `trigger_workflow` — Start a run of a workflow for one contact. Only works on an ACTIVE workflow whose trigger_type is "manual" — any other trigger type, or a draft/paused workflow, fails with 422 (use post_workflow_event for "custom" workflows).
+- `post_workflow_event` — Post an application-defined event, enrolling a contact into every ACTIVE workflow whose trigger is "custom" with a matching event name.
 
 #### signup-forms
 
@@ -178,12 +184,16 @@ Other prompts cover re-engagement, follow-up campaigns to non-clickers, broadcas
 
 #### domains
 
+- `get_deliverability_signals` — Read ISP deliverability-intelligence signals for a sending domain.
 - `create_domain` — Add a new sending domain to PostStack.
 - `list_domains` — List sending domains.
 - `get_domain` — Get domain details including DNS records and verification status.
 - `verify_domain` — Trigger DNS verification for a domain.
 - `update_domain` — Update domain settings (tracking, TLS, inbound, BIMI, sending stream).
 - `delete_domain` — Permanently delete a sending domain (irreversible — historical email records remain).
+- `rotate_dkim_key` — Start a DKIM key rotation for a domain.
+- `activate_dkim_rotation` — Cut over to the staged DKIM key, once its DNS record is published.
+- `cancel_dkim_rotation` — Abandon a staged DKIM rotation and remove its DNS record.
 - `check_deliverability` — Check whether a from-address is safe to send from RIGHT NOW.
 
 #### mailboxes
@@ -191,14 +201,16 @@ Other prompts cover re-engagement, follow-up campaigns to non-clickers, broadcas
 - `create_mailbox` — Provision a mailbox (IMAP/SMTP inbox) on a verified domain.
 - `list_mailboxes` — List mailboxes across all domains.
 - `get_mailbox` — Get a mailbox's metadata (status, quota, last login).
-- `update_mailbox` — Update a mailbox's display name, quota, status, or webhook setting.
+- `update_mailbox` — Update a mailbox's display name, quota, status, webhook setting, auto-forwarding, or signature.
+- `list_mailbox_filters` — List a mailbox's server-side mail filters (Sieve rules), in the order they run.
+- `set_mailbox_filters` — Replace a mailbox's server-side mail filters. Runs on delivery, for every client.
 - `delete_mailbox` — Permanently delete a mailbox and all its stored mail.
 - `change_mailbox_password` — Reset a mailbox's IMAP/SMTP password.
 - `suggest_from_address` — Suggest sensible from-addresses for a given purpose, drawn from the team's verified domains + existing mailboxes.
 
 #### inbound-emails
 
-- `list_inbound_emails` — List inbound emails received by mailboxes on this account.
+- `list_inbound_emails` — List inbound emails received on this team's domains, newest first (one row per delivered-to recipient).
 - `get_inbound_email` — Get a received inbound email's full headers and body.
 - `list_inbound_email_attachments` — List attachments on an inbound email (filename, size, contentType).
 - `reply_to_inbound_email` — Send a reply to an inbound email (subject and threading headers are set automatically).
@@ -212,13 +224,18 @@ Other prompts cover re-engagement, follow-up campaigns to non-clickers, broadcas
 - `get_webhook` — Get a webhook's details.
 - `update_webhook` — Edit a webhook's URL, event list, or enabled state.
 - `delete_webhook` — Permanently delete a webhook endpoint.
+- `test_webhook` — Send a test event to a webhook's URL to verify it's reachable and the signature verifies.
+- `get_webhook_deliveries` — List recent delivery attempts for a webhook (status, response code, timestamps).
+- `replay_webhook_delivery` — Re-deliver a single past webhook delivery (e.g. one that failed because the endpoint was down).
+- `batch_replay_webhook_deliveries` — Re-deliver EVERY failed delivery for a webhook, oldest first.
+- `rotate_webhook_secret` — Rotate a webhook's signing secret, keeping the old one valid for a grace window. The new secret is returned ONCE here.
 
 #### subscription-topics
 
 - `create_subscription_topic` — Create a subscription topic (named opt-in/opt-out preference like "Product Updates").
 - `list_subscription_topics` — List all subscription topics defined for this account.
 - `delete_subscription_topic` — Permanently delete a subscription topic. Subscriptions are removed.
-- `get_contact_subscriptions` — List the subscription topics a contact is currently opted in to.
+- `get_contact_subscriptions` — List a contact's explicit subscription-topic choices.
 - `subscribe_contact_to_topic` — Opt a contact in to a subscription topic.
 - `unsubscribe_contact_from_topic` — Opt a contact out of a subscription topic.
 
@@ -227,7 +244,7 @@ Other prompts cover re-engagement, follow-up campaigns to non-clickers, broadcas
 - `create_contact_property` — Define a custom contact property (typed schema for the contact.properties field).
 - `list_contact_properties` — List all custom contact properties defined for this account.
 - `update_contact_property` — Edit a custom contact property's label, options or required flag.
-- `delete_contact_property` — Remove a custom contact property definition. Existing contact values for this property are dropped.
+- `delete_contact_property` — Remove a custom contact property definition. Values already stored on contacts are left in place (they stay in each contact's properties; only the definition — its label, type and options — is deleted).
 
 #### suppressions
 
@@ -241,6 +258,7 @@ Other prompts cover re-engagement, follow-up campaigns to non-clickers, broadcas
 - `list_api_keys` — List API keys (only the prefix is returned, never the full secret).
 - `get_api_key` — Get an API key's metadata (the secret is never returned after creation).
 - `revoke_api_key` — Permanently revoke an API key — all subsequent requests using it will fail.
+- `rotate_api_key` — Rotate an API key: issue a new secret and invalidate the old one. The new full key is returned ONCE in this response and cannot be retrieved again.
 
 ### Prompts (5)
 

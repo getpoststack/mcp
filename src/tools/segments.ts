@@ -1,6 +1,5 @@
 import { z } from 'zod';
 
-import { compact } from '../lib/compact.js';
 import { respond } from '../lib/respond.js';
 import { shapeSegment } from '../lib/shape.js';
 import { defineTool } from '../registry.js';
@@ -29,14 +28,12 @@ defineTool({
 	category: 'segments',
 	description: `List contact segments.
 When to use: pick a segment id for create_broadcast or list_contacts(segment_id=…).
+Not paginated — the API returns every segment in one response.
 Returns: { segments: [...] } — array of shaped segments with contactCount.
-Example: { per_page: 50 }`,
-	input: {
-		page: z.number().optional().describe('Page number'),
-		per_page: z.number().optional().describe('Results per page'),
-	},
-	handler: async (params, { poststack }) => {
-		const result = await poststack.segments.list(compact(params));
+Example: {}`,
+	input: {},
+	handler: async (_params, { poststack }) => {
+		const result = await poststack.segments.list();
 		const shapedSegments = result.segments.map(shapeSegment);
 		return respond({
 			summary: `Found ${shapedSegments.length} segment(s).`,
@@ -112,7 +109,11 @@ Returns: { added: number } or similar success indicator.
 Example: { id: "seg_abc", contact_ids: ["con_1", "con_2"] }`,
 	input: {
 		id: z.string().describe('Segment ID'),
-		contact_ids: z.array(z.string()).describe('Contact IDs to add'),
+		contact_ids: z
+			.array(z.string())
+			.min(1)
+			.max(1000)
+			.describe('Contact IDs to add (max 1000 per call; page larger lists)'),
 	},
 	handler: async ({ id, contact_ids }, { poststack }) => {
 		const result = await poststack.segments.addContacts(id, { contact_ids });

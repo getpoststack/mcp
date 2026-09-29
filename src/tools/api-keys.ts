@@ -18,7 +18,12 @@ Example: { name: "Backend prod", permission: "sending_access" }`,
 			.enum(['full_access', 'sending_access'])
 			.describe('Permission level: full_access or sending_access (send-only)'),
 		mode: z.enum(['live', 'test']).optional().describe('Key mode (defaults to "live")'),
-		domain_id: z.string().optional().describe('Restrict key to a specific domain ID'),
+		domain_id: z
+			.string()
+			.optional()
+			.describe(
+				'Restrict the key to one domain, by `dom_*` public id or numeric id. Omit for a key that may send from every domain on the team.',
+			),
 	},
 	handler: async (params, { poststack }) => {
 		const result = await poststack.apiKeys.create(compact(params));
@@ -34,14 +39,12 @@ defineTool({
 	category: 'api-keys',
 	description: `List API keys (only the prefix is returned, never the full secret).
 When to use: audit which keys exist, find a key id to revoke.
+Not paginated — the API returns every key in one response.
 Returns: { keys: [{ id, name, keyPrefix, permission, mode, ... }] }.
-Example: { per_page: 50 }`,
-	input: {
-		page: z.number().optional().describe('Page number'),
-		per_page: z.number().optional().describe('Results per page'),
-	},
-	handler: async (params, { poststack }) => {
-		const result = await poststack.apiKeys.list(compact(params));
+Example: {}`,
+	input: {},
+	handler: async (_params, { poststack }) => {
+		const result = await poststack.apiKeys.list();
 		const shapedKeys = result.keys.map(shapeApiKey);
 		return respond({
 			summary: `Found ${shapedKeys.length} API key(s).`,
@@ -84,6 +87,25 @@ Example: { id: 17 }`,
 		return respond({
 			summary: result.success ? `Revoked API key ${id}.` : `Could not revoke key ${id}.`,
 			data: result,
+		});
+	},
+});
+
+defineTool({
+	name: 'rotate_api_key',
+	category: 'api-keys',
+	description: `Rotate an API key: issue a new secret and invalidate the old one. The new full key is returned ONCE in this response and cannot be retrieved again.
+When to use: a key may be compromised, or you're on a scheduled rotation. The key id is unchanged; only the secret rotates — requests using the old secret fail immediately.
+Returns: shaped key including the new secret string — display it once and tell the user to update their integration.
+Example: { id: 17 }`,
+	input: {
+		id: z.number().describe('API key ID to rotate'),
+	},
+	handler: async ({ id }, { poststack }) => {
+		const result = await poststack.apiKeys.rotate(id);
+		return respond({
+			summary: `Rotated API key ${id}. New secret is shown once — update your integration and store it securely.`,
+			data: shapeApiKey(result),
 		});
 	},
 });

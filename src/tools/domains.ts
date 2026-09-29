@@ -34,14 +34,11 @@ defineTool({
 	category: 'domains',
 	description: `List sending domains.
 When to use: choose which domain to send from, or audit which domains are verified.
-Returns: { domains: [...] } — array of shaped domains with status and tracking flags.
-Example: { per_page: 50 }`,
-	input: {
-		page: z.number().optional().describe('Page number'),
-		per_page: z.number().optional().describe('Results per page'),
-	},
-	handler: async (params, { poststack }) => {
-		const result = await poststack.domains.list(compact(params));
+Returns: { domains: [...] } — every domain on the team (not paginated), with status and tracking flags.
+Example: {}`,
+	input: {},
+	handler: async (_params, { poststack }) => {
+		const result = await poststack.domains.list();
 		const shapedDomains = result.domains.map(shapeDomain);
 		return respond({
 			summary: `Found ${shapedDomains.length} domain(s).`,
@@ -152,11 +149,75 @@ Example: { id: 42 }`,
 });
 
 defineTool({
+	name: 'rotate_dkim_key',
+	category: 'domains',
+	description: `Start a DKIM key rotation for a domain.
+When to use: the signing key is old, or may have been exposed, and the customer wants a new one. Safe to call: a new keypair is generated under a NEW selector and staged; the domain keeps signing with its CURRENT key until the rotation is activated, so outbound mail is unaffected even if the rotation is never finished.
+The response carries the TXT record to publish. Give the user pendingRecordName and pendingRecordValue verbatim. Once published, cutover happens automatically (or call activate_dkim_rotation).
+Returns: { state, activeSelector, pendingSelector, pendingRecordName, pendingRecordValue, activatesAfter }.
+Example: { id: 42 }`,
+	input: {
+		id: z.number().describe('Domain ID'),
+	},
+	handler: async ({ id }, { poststack }) => {
+		const result = await poststack.domains.startDkimRotation(id);
+		return respond({
+			summary: `DKIM rotation started: ${result.activeSelector} -> ${result.pendingSelector}. Publish TXT ${result.pendingRecordName} then it cuts over automatically. The current key keeps signing until then.`,
+			data: result,
+		});
+	},
+});
+
+defineTool({
+	name: 'activate_dkim_rotation',
+	category: 'domains',
+	description: `Cut over to the staged DKIM key, once its DNS record is published.
+When to use: the user has published the new TXT record and does not want to wait for the automatic cutover. Fails (and changes nothing) if the record is missing or does not match the key PostStack generated.
+By default PostStack waits ~30 minutes after first seeing the record, because it reads the domain's authoritative nameservers directly while receivers use recursive resolvers that may still be caching its absence. Pass force: true only if the user has confirmed the record resolves publicly — it skips that wait, never the check.
+Returns: the rotation status after cutover, including retireAfter (keep the OLD record published until then).
+Example: { id: 42 }`,
+	input: {
+		id: z.number().describe('Domain ID'),
+		force: z
+			.boolean()
+			.optional()
+			.describe('Skip the propagation wait (not the DNS check). Default false.'),
+	},
+	handler: async ({ id, force }, { poststack }) => {
+		const result = await poststack.domains.activateDkimRotation(id, { force: force ?? false });
+		return respond({
+			summary: `Now signing with ${result.activeSelector}. Keep the old record (${result.retiredSelector}) published until ${result.retireAfter ?? 'the retirement window closes'} — mail already in flight still verifies against it.`,
+			data: result,
+		});
+	},
+});
+
+defineTool({
+	name: 'cancel_dkim_rotation',
+	category: 'domains',
+	description: `Abandon a staged DKIM rotation and remove its DNS record.
+When to use: the rotation was started by mistake, or the customer cannot publish the record. Safe at any point before cutover — the staged key was never signing anything, so nothing about outbound mail changes.
+Returns: the rotation status (state back to idle).
+Example: { id: 42 }`,
+	input: {
+		id: z.number().describe('Domain ID'),
+	},
+	handler: async ({ id }, { poststack }) => {
+		const result = await poststack.domains.cancelDkimRotation(id);
+		return respond({
+			summary: `DKIM rotation cancelled. Still signing with ${result.activeSelector}.`,
+			data: result,
+		});
+	},
+});
+
+defineTool({
 	name: 'check_deliverability',
 	category: 'domains',
 	description: `Check whether a from-address is safe to send from RIGHT NOW.
 When to use: BEFORE sending agent-generated content from a non-default domain. Combines DNS verification (DKIM/SPF/DMARC), 30-day bounce + complaint rates, and the standard deliverability warnings (no plain-text body, link-domain mismatch, oversized HTML, etc.) into one response.
 Returns: { from, domain, domain_verified, dkim, spf, dmarc, return_path, volume_30d, bounce_rate, complaint_rate, warnings[] }.
+Rates cover routable recipients only — sends to reserved test domains (*.invalid, *.test, example.com) can never be delivered, so they are excluded from both sides of the ratio and reported as volume_30d.reserved_excluded.
 Example: { from: "Acme <hi@acme.io>" }`,
 	input: {
 		from: z.string().describe('Sender address (e.g. "Acme <hi@acme.io>" or "hi@acme.io")'),
@@ -171,8 +232,16 @@ Example: { from: "Acme <hi@acme.io>" }`,
 			dmarc: { verified: boolean };
 			bounce_rate: number;
 			complaint_rate: number;
+			volume_30d?: { reserved_excluded?: number };
 			warnings: { severity: string; code: string; message: string }[];
 		};
+
+		// Rates count routable recipients only. Say so when probe traffic was
+		// dropped, otherwise a 0% bounce rate reads as a contradiction next to
+		// an activity log full of bounces to *.invalid / example.com.
+		const excluded = result.volume_30d?.reserved_excluded ?? 0;
+		const excludedNote =
+			excluded > 0 ? ` (${String(excluded)} send(s) to reserved test domains excluded)` : '';
 
 		const checks = [
 			result.domain_verified ? '✓ verified' : '✗ unverified',
@@ -182,7 +251,7 @@ Example: { from: "Acme <hi@acme.io>" }`,
 		].join(', ');
 
 		return respond({
-			summary: `${result.domain}: ${checks}, bounce ${(result.bounce_rate * 100).toFixed(2)}%, complaint ${(result.complaint_rate * 100).toFixed(2)}%, ${result.warnings.length} warning(s).`,
+			summary: `${result.domain}: ${checks}, bounce ${(result.bounce_rate * 100).toFixed(2)}%, complaint ${(result.complaint_rate * 100).toFixed(2)}%, ${result.warnings.length} warning(s).${excludedNote}`,
 			data: result,
 		});
 	},

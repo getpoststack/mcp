@@ -8,12 +8,18 @@ import { defineTool } from '../registry.js';
 defineTool({
 	name: 'create_broadcast',
 	category: 'broadcasts',
-	description: `Create a draft broadcast targeted at a segment.
-When to use: agent has assembled a campaign body + segment id and wants to stage it for review or scheduled send. Created in "draft" status — call send_broadcast to dispatch.
-Returns: shaped broadcast (id, subject, status=draft, recipient counts will populate on send).
-Example: { segment_id: "seg_abc", from: "Acme <hi@acme.io>", subject: "April update", html }`,
+	description: `Create a draft broadcast targeted at a segment, optionally scoped to a subscription topic.
+When to use: agent has assembled a campaign body + segment id and wants to stage it for review or scheduled send. Created in "draft" status — call send_broadcast to dispatch. Pass topic_id (from list_subscription_topics) so contacts who opted out of that topic are skipped.
+Returns: shaped broadcast (publicId, subject, status=draft, segmentPublicId, topicPublicId; recipient counts populate on send).
+Example: { segment_id: "seg_abc", topic_id: "top_news", from: "Acme <hi@acme.io>", subject: "April update", html }`,
 	input: {
-		segment_id: z.string().describe('Segment ID to send to'),
+		segment_id: z.string().describe('Segment ID (seg_…) to send to'),
+		topic_id: z
+			.string()
+			.optional()
+			.describe(
+				'Subscription topic ID (top_…). Contacts who opted out of this topic are skipped.',
+			),
 		from: z.string().describe('Sender email address'),
 		subject: z.string().describe('Email subject line'),
 		html: z.string().optional().describe('HTML body content'),
@@ -21,7 +27,6 @@ Example: { segment_id: "seg_abc", from: "Acme <hi@acme.io>", subject: "April upd
 		reply_to: z.string().optional().describe('Reply-to address'),
 		name: z.string().optional().describe('Internal broadcast name'),
 		scheduled_at: z.string().optional().describe('ISO 8601 datetime to schedule sending'),
-		topic_id: z.number().optional().describe('Subscription topic ID'),
 	},
 	handler: async (params, { poststack }) => {
 		const broadcast = await poststack.broadcasts.create(compact(params));
@@ -59,7 +64,7 @@ defineTool({
 	description: `Get a broadcast's details and aggregate delivery stats.
 When to use: report on send results (delivered/opened/clicked/bounced) for a specific broadcast.
 Returns: shaped broadcast (subject, status, recipient counts).
-Example: { id: "br_abc" }`,
+Example: { id: "bc_abc" }`,
 	input: {
 		id: z.string().describe('Broadcast ID'),
 	},
@@ -76,12 +81,18 @@ defineTool({
 	name: 'update_broadcast',
 	category: 'broadcasts',
 	description: `Edit a draft broadcast in place. Only draft broadcasts can be updated.
-When to use: tweak subject/body/segment before sending or before the scheduled time.
+When to use: tweak subject/body/segment/topic before sending or before the scheduled time.
 Returns: shaped broadcast reflecting the new state.
-Example: { id: "br_abc", subject: "April update (revised)" }`,
+Example: { id: "bc_abc", subject: "April update (revised)" }
+Example: { id: "bc_abc", topic_id: null } — detach the topic.`,
 	input: {
 		id: z.string().describe('Broadcast ID'),
-		segment_id: z.string().optional().describe('Segment ID'),
+		segment_id: z.string().optional().describe('Segment ID (seg_…)'),
+		topic_id: z
+			.string()
+			.nullable()
+			.optional()
+			.describe('Subscription topic ID (top_…); null detaches the topic'),
 		from: z.string().optional().describe('Sender email address'),
 		subject: z.string().optional().describe('Email subject line'),
 		html: z.string().optional().describe('HTML body content'),
@@ -89,7 +100,6 @@ Example: { id: "br_abc", subject: "April update (revised)" }`,
 		reply_to: z.string().optional().describe('Reply-to address'),
 		name: z.string().optional().describe('Internal broadcast name'),
 		scheduled_at: z.string().optional().describe('ISO 8601 datetime to schedule sending'),
-		topic_id: z.number().optional().describe('Subscription topic ID'),
 	},
 	handler: async ({ id, ...input }, { poststack }) => {
 		const broadcast = await poststack.broadcasts.update(id, compact(input));
@@ -106,7 +116,7 @@ defineTool({
 	description: `Dispatch a draft broadcast to its segment immediately.
 When to use: after the user has reviewed the staged broadcast and approved sending. The broadcast must be in "draft" status.
 Returns: { success: boolean }.
-Example: { id: "br_abc" }`,
+Example: { id: "bc_abc" }`,
 	input: {
 		id: z.string().describe('Broadcast ID to send'),
 	},
@@ -122,12 +132,36 @@ Example: { id: "br_abc" }`,
 });
 
 defineTool({
+	name: 'resend_broadcast',
+	category: 'broadcasts',
+	description: `Resend a sent broadcast to the subset that didn't open or didn't click — a fresh broadcast is created targeting an auto-built segment of those recipients.
+When to use: lift engagement on an already-sent broadcast (e.g. a second touch to non-openers with a new subject line). The original broadcast must already be sent.
+Returns: { broadcast: { id, subject, status }, segment: { id, name }, recipientCount }.
+Example: { id: "bc_abc", target: "non_openers", subject: "Did you miss this?" }`,
+	input: {
+		id: z.string().describe('ID of the already-sent broadcast to resend'),
+		target: z
+			.enum(['non_openers', 'non_clickers'])
+			.optional()
+			.describe('Who to resend to (default: non_openers)'),
+		subject: z.string().min(1).max(998).optional().describe('Override subject for the resend'),
+	},
+	handler: async ({ id, ...input }, { poststack }) => {
+		const result = await poststack.broadcasts.resend(id, compact(input));
+		return respond({
+			summary: `Resend of ${id} created broadcast ${result.broadcast.id} targeting ${result.recipientCount} recipient(s) in segment "${result.segment.name}".`,
+			data: result,
+		});
+	},
+});
+
+defineTool({
 	name: 'cancel_broadcast',
 	category: 'broadcasts',
 	description: `Cancel a queued or sending broadcast.
 When to use: stop a broadcast mid-flight. Already-delivered messages cannot be recalled.
 Returns: { success: boolean }.
-Example: { id: "br_abc" }`,
+Example: { id: "bc_abc" }`,
 	input: {
 		id: z.string().describe('Broadcast ID to cancel'),
 	},
@@ -148,7 +182,7 @@ defineTool({
 	description: `Get broadcast performance — either for one broadcast (variant breakdown if A/B) or for a leaderboard ranked by a chosen metric.
 When to use: agent wants to find the best-performing broadcast in a date range, or drill into one broadcast's stats. Pass broadcast_id for single mode, or { since, best_metric } for leaderboard mode.
 Returns: single mode → { broadcast: { id, subject, status, sent_at, total_recipients, delivered, opened, clicked, bounced, open_rate, click_rate }, variants: [...]|null }. Leaderboard → { metric, since, broadcasts: [...] } sorted by metric desc.
-Example: { broadcast_id: "br_abc" } — single mode.
+Example: { broadcast_id: "bc_abc" } — single mode.
 Example: { since: "2026-03-01T00:00:00Z", best_metric: "click_rate", limit: 5 } — leaderboard mode.`,
 	input: {
 		broadcast_id: z.string().optional().describe('Broadcast publicId — single-broadcast mode'),
@@ -231,7 +265,7 @@ defineTool({
 	description: `List contacts who received a broadcast but did NOT click any tracked link in it.
 When to use: build a follow-up campaign to "people who saw it but didn't act". Pair with create_segment + send_broadcast (or send_email) to re-engage them.
 Returns: { broadcast: { id, subject }, count, contacts: [{ id, email, first_name, last_name }] }.
-Example: { broadcast_id: "br_abc", limit: 500 }`,
+Example: { broadcast_id: "bc_abc", limit: 500 }`,
 	input: {
 		broadcast_id: z.string().describe('Broadcast publicId'),
 		limit: z

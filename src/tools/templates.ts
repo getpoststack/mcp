@@ -154,15 +154,15 @@ Example: { id: "tpl_abc" }`,
 defineTool({
 	name: 'duplicate_template',
 	category: 'templates',
-	description: `Create a copy of an existing template (new id, same body, name suffixed " (copy)").
+	description: `Create a copy of an existing template: new id, same subject/body/variables/editor blocks, named "Copy of <name>", version 1, unpublished.
 When to use: agent wants to fork a template before editing so the original remains intact.
 Returns: shaped new template (unpublished draft).
-Example: { id: 17 }`,
+Example: { id: "tpl_abc" }`,
 	input: {
-		id: z.number().describe('Template ID to duplicate'),
+		id: z.string().describe('Template publicId to duplicate, e.g. tpl_abc'),
 	},
 	handler: async ({ id }, { api }) => {
-		const result = await api.post<unknown>(`/templates/${id}/duplicate`);
+		const result = await api.post<unknown>(`/templates/${encodeURIComponent(id)}/duplicate`);
 		const shaped = shapeTemplate(result);
 		const name = typeof shaped['name'] === 'string' ? shaped['name'] : 'template';
 		return respond({

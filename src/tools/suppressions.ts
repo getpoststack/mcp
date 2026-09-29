@@ -41,7 +41,12 @@ Example: { email: "bouncy@aol.com", reason: "hard_bounce" }`,
 			.describe('Reason for suppression (defaults to "manual")'),
 	},
 	handler: async (params, { poststack }) => {
-		const result = await poststack.suppressions.add(compact(params));
+		// The API requires a reason; default to "manual" so the documented
+		// optional-input ergonomics hold instead of 400-ing.
+		const result = await poststack.suppressions.add({
+			email: params.email,
+			reason: params.reason ?? 'manual',
+		});
 		return respond({
 			summary: result.success
 				? `Suppressed ${params.email}.`

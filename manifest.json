@@ -2,7 +2,7 @@
 	"$schema": "https://anthropic.com/schemas/connectors/v1.json",
 	"name": "PostStack",
 	"slug": "poststack",
-	"description": "Send transactional and marketing email through PostStack — 102 tools covering sending, contacts, domains, templates, broadcasts, deliverability, workflows, signup forms, email validation, and inbound triage. Includes 5 guided prompts (welcome flow, re-engagement, follow-up, summarise, triage).",
+	"description": "Send transactional and marketing email through PostStack — 117 tools covering sending, contacts, domains, templates, broadcasts, deliverability, workflows, signup forms, email validation, mailboxes, and inbound triage. Includes 5 guided prompts (welcome flow, re-engagement, follow-up, summarise, triage) and 5 resources.",
 	"category": "productivity",
 	"vendor": {
 		"name": "PostStack",
@@ -15,7 +15,7 @@
 	},
 	"authentication": {
 		"type": "bearer",
-		"description": "Use a PostStack API key (sk_live_… or sk_test_…). Create one in the dashboard at https://poststack.dev/dashboard/settings/api-keys. For agents that should only send (not manage), pick the sending_access permission level.",
+		"description": "Use a PostStack API key (sk_live_… or sk_test_…). Create one in the dashboard at https://poststack.dev/dashboard/api-keys. For agents that should only send (not manage), pick the sending_access permission level.",
 		"docs_url": "https://poststack.dev/docs/authentication"
 	},
 	"capabilities": {
@@ -35,7 +35,7 @@
 		"terms_of_service": "https://poststack.dev/terms"
 	},
 	"data_use": {
-		"persistent_storage": "Tool-call telemetry (tool name, duration, ok/error, SHA-256 of input args — never the args themselves) is persisted for 30 days for the dashboard analytics page and the error-rate alert.",
+		"persistent_storage": "Tool-call telemetry for calls made through the hosted endpoint (tool name, duration, ok/error, error code, transport, the API key used, and a non-cryptographic hash of the input args used to group identical calls — never the args themselves) is persisted for 30 days for the dashboard analytics page and the error-rate alert. The hash is not a privacy measure: a low-entropy argument such as an email address can be confirmed by re-hashing it.",
 		"third_parties": "None. PostStack runs on its own infrastructure in the EU."
 	},
 	"region": "eu-west-1"

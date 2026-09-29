@@ -8,7 +8,7 @@
  * the result to APIs whose inputs forbid explicit-undefined values.
  */
 type Compacted<T> = {
-	[K in keyof T as undefined extends T[K] ? K : K]?: Exclude<T[K], undefined>;
+	[K in keyof T as undefined extends T[K] ? K : never]?: Exclude<T[K], undefined>;
 } & {
 	[K in keyof T as undefined extends T[K] ? never : K]: T[K];
 };

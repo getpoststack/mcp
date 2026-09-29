@@ -79,9 +79,12 @@ export function listToolDefinitions(): ReadonlyArray<ToolDefinition> {
  * the host (HTTP transport, CLI, tests) can decide where they go (DB row,
  * stderr NDJSON, dropped-on-the-floor).
  *
- * Privacy: `inputHash` is a SHA-256 over the JSON-stringified args; we
- * never expose the args themselves so PII from tool inputs (recipient
- * emails, subject lines) never reaches a sink.
+ * `inputHash` is a fast, NON-cryptographic dedup token over the
+ * JSON-stringified args (used only to group identical calls in telemetry).
+ * It is NOT a privacy guarantee: low-entropy inputs (recipient emails,
+ * subject lines) can be confirmed by re-hashing, so do not treat the hash
+ * as PII-safe or store it anywhere it would be relied on as such. The args
+ * themselves are never persisted by the registry.
  */
 export interface ToolCallEvent {
 	tool: string;
@@ -175,10 +178,10 @@ export function attachTools(server: McpServer, ctx: ToolContext, sink?: ToolCall
 function hashArgs(args: Record<string, unknown>): string | null {
 	try {
 		const json = JSON.stringify(args);
-		// Hasher.update accepts strings; Bun ships a synchronous SHA-256 via
-		// the Web Crypto Subtle API but the sync `Bun.hash` covers our
-		// non-cryptographic dedup use-case at lower cost. Fall back to a
-		// length-based marker if both are unavailable (vanishingly rare).
+		// Non-cryptographic dedup token only (see ToolCallEvent docstring — this
+		// is NOT a privacy hash). Sync `Bun.hash` is cheap and stable, which is
+		// all the telemetry grouping needs. Fall back to a length-based marker
+		// if Bun is unavailable (vanishingly rare).
 		const bunGlobal = (globalThis as { Bun?: { hash?: (data: string) => bigint } }).Bun;
 		if (bunGlobal?.hash) {
 			return bunGlobal.hash(json).toString(16);

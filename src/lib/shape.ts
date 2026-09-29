@@ -62,73 +62,28 @@ export function shapePaginated<T>(
 
 // ──────────────────────────────────────────────────────────────────────
 // Per-resource pickers — typed convenience wrappers around shape().
-// All return a plain Obj (never null), keeping the registry handlers simple.
+// Every resource shapes identically (drop internals + nulls, never null), so
+// these are aliases of one shapeObject rather than byte-identical copies. The
+// named exports are kept so call sites stay self-documenting per resource.
 // ──────────────────────────────────────────────────────────────────────
 
-export function shapeContact(value: unknown): Obj {
+export function shapeObject(value: unknown): Obj {
 	return isObject(value) ? dropNullsAndInternals(value) : {};
 }
 
-export function shapeEmail(value: unknown): Obj {
-	return isObject(value) ? dropNullsAndInternals(value) : {};
-}
-
-export function shapeDomain(value: unknown): Obj {
-	return isObject(value) ? dropNullsAndInternals(value) : {};
-}
-
-export function shapeTemplate(value: unknown): Obj {
-	return isObject(value) ? dropNullsAndInternals(value) : {};
-}
-
-export function shapeBroadcast(value: unknown): Obj {
-	return isObject(value) ? dropNullsAndInternals(value) : {};
-}
-
-export function shapeSegment(value: unknown): Obj {
-	return isObject(value) ? dropNullsAndInternals(value) : {};
-}
-
-export function shapeWebhook(value: unknown): Obj {
-	return isObject(value) ? dropNullsAndInternals(value) : {};
-}
-
-export function shapeMailbox(value: unknown): Obj {
-	return isObject(value) ? dropNullsAndInternals(value) : {};
-}
-
-export function shapeApiKey(value: unknown): Obj {
-	return isObject(value) ? dropNullsAndInternals(value) : {};
-}
-
-export function shapeSuppression(value: unknown): Obj {
-	return isObject(value) ? dropNullsAndInternals(value) : {};
-}
-
-export function shapeContactProperty(value: unknown): Obj {
-	return isObject(value) ? dropNullsAndInternals(value) : {};
-}
-
-export function shapeSubscriptionTopic(value: unknown): Obj {
-	return isObject(value) ? dropNullsAndInternals(value) : {};
-}
-
-export function shapeInboundEmail(value: unknown): Obj {
-	return isObject(value) ? dropNullsAndInternals(value) : {};
-}
-
-export function shapeWorkflow(value: unknown): Obj {
-	return isObject(value) ? dropNullsAndInternals(value) : {};
-}
-
-export function shapeWorkflowStep(value: unknown): Obj {
-	return isObject(value) ? dropNullsAndInternals(value) : {};
-}
-
-export function shapeSignupForm(value: unknown): Obj {
-	return isObject(value) ? dropNullsAndInternals(value) : {};
-}
-
-export function shapeEmailValidation(value: unknown): Obj {
-	return isObject(value) ? dropNullsAndInternals(value) : {};
-}
+export const shapeContact = shapeObject;
+export const shapeEmail = shapeObject;
+export const shapeDomain = shapeObject;
+export const shapeTemplate = shapeObject;
+export const shapeBroadcast = shapeObject;
+export const shapeSegment = shapeObject;
+export const shapeWebhook = shapeObject;
+export const shapeMailbox = shapeObject;
+export const shapeApiKey = shapeObject;
+export const shapeSuppression = shapeObject;
+export const shapeContactProperty = shapeObject;
+export const shapeSubscriptionTopic = shapeObject;
+export const shapeInboundEmail = shapeObject;
+export const shapeWorkflow = shapeObject;
+export const shapeSignupForm = shapeObject;
+export const shapeEmailValidation = shapeObject;
